@@ -18,10 +18,9 @@ Instead of sending sensitive biometric data (your face) to cloud servers, this t
 ## 📦 Installation
 
 1. **Clone or Download the Repository:**
-   ```bash
-   git clone [https://github.com/yourusername/passport-photo-studio.git](https://github.com/yourusername/passport-photo-studio.git)
+```bash
+   git clone https://github.com/tung987/passport-photo-studio.git
    cd passport-photo-studio
-
 ```
 
 2. **Create and Activate a Virtual Environment:**
@@ -29,7 +28,6 @@ Instead of sending sensitive biometric data (your face) to cloud servers, this t
 ```bash
 python -m venv venv
 venv\Scripts\activate
-
 ```
 
 
@@ -37,7 +35,6 @@ venv\Scripts\activate
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-
 ```
 
 
@@ -46,7 +43,6 @@ source venv/bin/activate
 3. **Install Dependencies:**
 ```bash
 pip install -r requirements.txt
-
 ```
 
 
@@ -57,7 +53,6 @@ pip install -r requirements.txt
 1. **Start the Local Server:**
 ```bash
 python run.py
-
 ```
 
 
