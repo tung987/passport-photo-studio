@@ -1,0 +1,22 @@
+# Environments
+venv/
+env/
+.env
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# AI Model Weights (rembg/u2net downloads these)
+.u2net/
+*.onnx
+*.pth
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# User Data & Generated Files (DO NOT UPLOAD)
+*.jpg
+*.jpeg
+*.png

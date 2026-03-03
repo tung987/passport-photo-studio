@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Passport Photo Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0d0f;
+    --surface: #141518;
+    --card: #1c1e22;
+    --border: #2a2d33;
+    --gold: #d4a843;
+    --gold-dim: #7a5f20;
+    --gold-glow: rgba(212,168,67,0.12);
+    --text: #e8e9ec;
+    --muted: #6b7280;
+    --subtle: #3d4148;
+    --white: #ffffff;
+    --green: #34d399;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(212,168,67,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(212,168,67,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .container { max-width: 1240px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* HEADER */
+  header { padding: 28px 0 20px; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+  .header-inner { display: flex; align-items: center; gap: 16px; }
+  .logo { width: 44px; height: 44px; background: var(--gold); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .header-text h1 { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 600; color: var(--white); line-height: 1; }
+  .header-text p { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: 'Space Mono', monospace; letter-spacing: 0.06em; }
+  .badge { margin-left: auto; background: var(--gold-glow); border: 1px solid var(--gold-dim); color: var(--gold); font-family: 'Space Mono', monospace; font-size: 10px; padding: 4px 10px; border-radius: 20px; letter-spacing: 0.08em; }
+  .server-status { display: flex; align-items: center; gap: 6px; font-size: 11px; font-family: 'Space Mono', monospace; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot.offline { background: var(--red); }
+
+  /* STEPS */
+  .steps { display: flex; align-items: center; gap: 0; margin-bottom: 40px; }
+  .step { display: flex; align-items: center; gap: 10px; flex: 1; position: relative; }
+  .step:not(:last-child)::after { content: ''; position: absolute; right: 0; top: 50%; transform: translateY(-50%); height: 1px; background: var(--border); left: 130px; width: calc(100% - 130px); }
+  .step.active .step-num { background: var(--gold); color: #000; }
+  .step.done .step-num { background: var(--green); color: #000; }
+  .step-num { width: 32px; height: 32px; border-radius: 50%; background: var(--card); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700; color: var(--muted); flex-shrink: 0; transition: all 0.3s; }
+  .step-label { font-size: 12px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .step.active .step-label { color: var(--gold); }
+  .step.done .step-label { color: var(--green); }
+
+  /* LAYOUT */
+  .workspace { display: grid; grid-template-columns: 1fr 300px 1fr; gap: 24px; margin-bottom: 40px; }
+
+  /* PANELS */
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .panel-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+  .panel-icon { width: 28px; height: 28px; background: var(--surface); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .panel-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.03em; }
+  .panel-body { padding: 20px; }
+
+  /* UPLOAD */
+  .upload-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.25s; position: relative; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--gold); background: var(--gold-glow); }
+  .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.6; }
+  .upload-zone h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+  .upload-zone p { font-size: 12px; color: var(--muted); }
+  .image-preview-container { border-radius: var(--radius); overflow: hidden; min-height: 300px; background: var(--surface); display: flex; align-items: center; justify-content: center; }
+  .image-preview-container img { max-width: 100%; max-height: 380px; object-fit: contain; border-radius: var(--radius-sm); }
+
+  /* CONTROLS */
+  .control-section { margin-bottom: 22px; }
+  .control-section:last-child { margin-bottom: 0; }
+  .control-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .control-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* FORMAT */
+  .format-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 240px; overflow-y: auto; padding-right: 2px; }
+  .format-grid::-webkit-scrollbar { width: 4px; }
+  .format-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .format-btn { padding: 9px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.2s; text-align: left; }
+  .format-btn:hover { border-color: var(--gold-dim); background: var(--gold-glow); }
+  .format-btn.selected { border-color: var(--gold); background: var(--gold-glow); }
+  .format-btn .fmt-name { font-size: 11px; font-weight: 600; color: var(--text); display: block; }
+  .format-btn .fmt-size { font-size: 9px; color: var(--muted); font-family: 'Space Mono', monospace; display: block; margin-top: 2px; }
+
+  /* COLOR */
+  .color-options { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .color-swatch { width: 28px; height: 28px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; transition: all 0.2s; }
+  .color-swatch.selected { border-color: var(--gold); transform: scale(1.1); }
+  .color-swatch.custom-swatch { background: conic-gradient(red,yellow,lime,cyan,blue,magenta,red); display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .custom-color-row { display: flex; align-items: center; gap: 8px; }
+  .custom-color-row label { font-size: 11px; color: var(--muted); }
+  input[type="color"] { width: 40px; height: 28px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; padding: 2px; }
+
+  /* DPI */
+  .dpi-options { display: flex; gap: 6px; }
+  .dpi-btn { flex: 1; padding: 8px 4px; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; font-size: 11px; font-family: 'Space Mono', monospace; color: var(--muted); transition: all 0.2s; }
+  .dpi-btn:hover { border-color: var(--gold-dim); color: var(--text); }
+  .dpi-btn.selected { border-color: var(--gold); color: var(--gold); background: var(--gold-glow); }
+
+  /* BUTTONS */
+  .btn-primary { width: 100%; padding: 13px; background: var(--gold); color: #000; border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; letter-spacing: 0.03em; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
+  .btn-primary:hover:not(:disabled) { background: #e0b048; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-secondary { width: 100%; padding: 11px; background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--gold-dim); background: var(--gold-glow); }
+  .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-green { background: var(--green); color: #000; font-weight: 700; }
+  .btn-green:hover:not(:disabled) { background: #2dd888 !important; }
+
+  /* LOG */
+  .status-log { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); max-height: 100px; overflow-y: auto; margin-top: 8px; }
+  .log-line { padding: 2px 0; display: flex; gap: 6px; }
+  .log-time { color: var(--gold-dim); }
+  .log-ok { color: var(--green); }
+  .log-err { color: var(--red); }
+  .log-info { color: var(--blue); }
+
+  /* RESULT */
+  .result-preview { background: #f0f0f0; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; min-height: 180px; overflow: hidden; }
+  .result-preview.checker {
+    background-image: linear-gradient(45deg,#ccc 25%,transparent 25%), linear-gradient(-45deg,#ccc 25%,transparent 25%), linear-gradient(45deg,transparent 75%,#ccc 75%), linear-gradient(-45deg,transparent 75%,#ccc 75%);
+    background-size: 14px 14px;
+    background-position: 0 0, 0 7px, 7px -7px, -7px 0px;
+    background-color: #fff;
+  }
+  .result-preview img { max-width: 100%; max-height: 220px; border-radius: 4px; }
+  .result-empty { text-align: center; color: var(--muted); padding: 30px; }
+  .result-empty .empty-icon { font-size: 36px; opacity: 0.4; margin-bottom: 10px; }
+  .result-empty p { font-size: 12px; }
+  .meta-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: var(--surface); border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 12px; margin-top: 6px; }
+  .meta-key { color: var(--muted); }
+  .meta-val { font-family: 'Space Mono', monospace; color: var(--gold); font-size: 10px; }
+
+  /* NOTIFICATION */
+  .notification { position: fixed; top: 24px; right: 24px; z-index: 1000; padding: 13px 18px; border-radius: var(--radius); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; max-width: 360px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+  .notification.success { background: #064e3b; border: 1px solid var(--green); color: var(--green); }
+  .notification.error { background: #450a0a; border: 1px solid var(--red); color: var(--red); }
+  .notification.info { background: #1e3a5f; border: 1px solid var(--blue); color: var(--blue); }
+  @keyframes slideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* PROGRESS */
+  .progress-wrap { margin-top: 10px; }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--gold); border-radius: 2px; transition: width 0.4s ease; width: 0%; }
+  .progress-label { font-size: 10px; font-family: 'Space Mono', monospace; color: var(--muted); margin-top: 4px; }
+
+  /* API URL BAR */
+  .api-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 28px; }
+  .api-bar label { font-size: 11px; font-family: 'Space Mono', monospace; color: var(--muted); white-space: nowrap; }
+  .api-bar input { flex: 1; background: transparent; border: none; outline: none; font-size: 12px; font-family: 'Space Mono', monospace; color: var(--text); }
+  .api-check-btn { padding: 5px 12px; background: var(--gold-glow); border: 1px solid var(--gold-dim); color: var(--gold); font-size: 11px; font-family: 'Space Mono', monospace; border-radius: 6px; cursor: pointer; white-space: nowrap; transition: all 0.2s; }
+  .api-check-btn:hover { background: var(--gold); color: #000; }
+
+  @media (max-width: 900px) {
+    .workspace { grid-template-columns: 1fr; }
+    .steps .step::after { display: none; }
+  }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-inner">
+      <div class="logo">📷</div>
+      <div class="header-text">
+        <h1>Passport Photo Studio</h1>
+        <p>PYTHON BACKEND · LOCAL AI · REMBG U2NET · MEDIAPIPE</p>
+      </div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:16px;">
+        <div class="server-status">
+          <div class="dot" id="server-dot"></div>
+          <span id="server-label" style="color:var(--muted)">checking...</span>
+        </div>
+        <div class="badge">LOCAL AI ONLY 🔒</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- API URL bar -->
+  <div class="api-bar">
+    <label>API SERVER:</label>
+    <input type="text" id="api-url" value="http://127.0.0.1:8000" placeholder="http://127.0.0.1:8000">
+    <button class="api-check-btn" onclick="checkServer()">Check Connection</button>
+  </div>
+
+  <!-- STEPS -->
+  <div class="steps">
+    <div class="step active" id="step-1"><div class="step-num">1</div><div class="step-label">Upload Photo</div></div>
+    <div class="step" id="step-2"><div class="step-num">2</div><div class="step-label">Configure</div></div>
+    <div class="step" id="step-3"><div class="step-num">3</div><div class="step-label">AI Process</div></div>
+    <div class="step" id="step-4"><div class="step-num">4</div><div class="step-label">Download</div></div>
+  </div>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+
+    <!-- LEFT: Upload -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-icon">📂</div>
+        <div class="panel-title">Original Photo</div>
+      </div>
+      <div class="panel-body">
+        <div class="upload-zone" id="upload-zone">
+          <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp">
+          <div class="upload-icon">🖼️</div>
+          <h3>Drop your photo here</h3>
+          <p>JPG · PNG · WEBP &nbsp;·&nbsp; Max 20 MB</p>
+        </div>
+        <div class="image-preview-container" id="original-preview" style="display:none;">
+          <img id="original-img" alt="Original">
+        </div>
+        <button class="btn-secondary" id="change-photo-btn" style="display:none;">🔄 Change Photo</button>
+      </div>
+    </div>
+
+    <!-- CENTER: Settings -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-icon">⚙️</div>
+        <div class="panel-title">Settings</div>
+      </div>
+      <div class="panel-body">
+
+        <!-- BG color -->
+        <div class="control-section">
+          <div class="control-label">Background Colour</div>
+          <div class="color-options" id="color-options">
+            <div class="color-swatch selected" style="background:#ffffff;" data-color="#ffffff" title="White"></div>
+            <div class="color-swatch" style="background:#c8d8f0;" data-color="#c8d8f0" title="Light Blue (US/EU)"></div>
+            <div class="color-swatch" style="background:#e8f0e8;" data-color="#e8f0e8" title="Light Green"></div>
+            <div class="color-swatch" style="background:#f5f5dc;" data-color="#f5f5dc" title="Cream"></div>
+            <div class="color-swatch" style="background:#e0e0e0;" data-color="#e0e0e0" title="Light Grey"></div>
+            <div class="color-swatch custom-swatch" title="Custom">🎨</div>
+          </div>
+          <div class="custom-color-row">
+            <label>Custom:</label>
+            <input type="color" id="custom-color" value="#ffffff">
+            <span id="hex-display" style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);">#ffffff</span>
+          </div>
+        </div>
+
+        <!-- Formats (loaded from API) -->
+        <div class="control-section">
+          <div class="control-label">Passport Format</div>
+          <div class="format-grid" id="format-grid">
+            <!-- Populated dynamically from API /formats -->
+            <div style="padding:20px;text-align:center;color:var(--muted);font-size:11px;grid-column:1/-1;">
+              Connect to server to load formats...
+            </div>
+          </div>
+        </div>
+
+        <!-- DPI -->
+        <div class="control-section">
+          <div class="control-label">Output Resolution</div>
+          <div class="dpi-options">
+            <div class="dpi-btn" data-dpi="150">150<br><span style="font-size:9px;opacity:0.6">screen</span></div>
+            <div class="dpi-btn selected" data-dpi="300">300<br><span style="font-size:9px;opacity:0.6">print</span></div>
+            <div class="dpi-btn" data-dpi="600">600<br><span style="font-size:9px;opacity:0.6">high</span></div>
+          </div>
+        </div>
+
+        <!-- Output type -->
+        <div class="control-section">
+          <div class="control-label">Output Format</div>
+          <div class="dpi-options">
+            <div class="dpi-btn selected" data-out="jpeg">JPEG</div>
+            <div class="dpi-btn" data-out="png">PNG</div>
+          </div>
+        </div>
+
+        <!-- Process -->
+        <div class="control-section">
+          <button class="btn-primary" id="process-btn" disabled>✨ Process Photo</button>
+          <div class="progress-wrap" id="progress-wrap" style="display:none;">
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+            <div class="progress-label" id="progress-label">Sending to AI...</div>
+          </div>
+          <div class="status-log" id="status-log">
+            <div class="log-line"><span class="log-time">[init]</span><span class="log-info">Waiting for server connection...</span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT: Results -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-icon">🎯</div>
+        <div class="panel-title">Results</div>
+      </div>
+      <div class="panel-body">
+
+        <div style="margin-bottom:8px;"><div class="control-label">Final Passport Photo</div></div>
+        <div class="result-preview" id="final-preview" style="background:#ffffff;">
+          <div class="result-empty">
+            <div class="empty-icon">🪪</div>
+            <p>Processed photo will appear here</p>
+          </div>
+        </div>
+
+        <div id="meta-info" style="display:none;">
+          <div class="meta-row"><span class="meta-key">Size (px)</span><span class="meta-val" id="meta-size">—</span></div>
+          <div class="meta-row"><span class="meta-key">Resolution</span><span class="meta-val" id="meta-res">—</span></div>
+          <div class="meta-row"><span class="meta-key">Format</span><span class="meta-val" id="meta-format">—</span></div>
+          <div class="meta-row"><span class="meta-key">Face Detected</span><span class="meta-val" id="meta-face">—</span></div>
+        </div>
+
+        <button class="btn-primary btn-green" id="download-btn" disabled>⬇️ Download Passport Photo</button>
+        <button class="btn-secondary" id="download-bg-btn" disabled>⬇️ Download BG Removed (PNG)</button>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let apiBase = 'http://127.0.0.1:8000';
+let uploadedFile = null;
+let resultBlob = null;
+let bgBlob = null;
+let selectedColor = '#ffffff';
+let selectedFormat = 'HK';  // default HK
+let selectedDPI = 300;
+let selectedOutput = 'jpeg';
+let serverOnline = false;
+let formatMap = {};
+
+// ── Logging ───────────────────────────────────────────────────────────────────
+function log(msg, type = 'info') {
+  const el = document.getElementById('status-log');
+  const t = new Date();
+  const ts = `${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')}`;
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-time">[${ts}]</span><span class="log-${type}">${msg}</span>`;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function notify(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `notification ${type}`;
+  el.innerHTML = `<span>${{success:'✅',error:'❌',info:'ℹ️'}[type]}</span><span>${msg}</span>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+
+function setStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById(`step-${i}`);
+    el.classList.remove('active','done');
+    if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
+  }
+}
+
+function setProgress(pct, label) {
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = label;
+}
+
+// ── Server health check ───────────────────────────────────────────────────────
+async function checkServer() {
+  apiBase = document.getElementById('api-url').value.trim().replace(/\/$/, '');
+  const dot = document.getElementById('server-dot');
+  const lbl = document.getElementById('server-label');
+  dot.className = 'dot';
+  lbl.textContent = 'checking...';
+  lbl.style.color = 'var(--muted)';
+
+  try {
+    const res = await fetch(`${apiBase}/health`, { signal: AbortSignal.timeout(4000) });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      serverOnline = true;
+      dot.className = 'dot online';
+      lbl.textContent = data.models_ready ? 'Server online · models ready' : 'Server online · loading models...';
+      lbl.style.color = 'var(--green)';
+      log('Connected to backend server ✓', 'ok');
+      await loadFormats();
+      updateProcessBtn();
+    }
+  } catch (e) {
+    serverOnline = false;
+    dot.className = 'dot offline';
+    lbl.textContent = 'Server offline';
+    lbl.style.color = 'var(--red)';
+    log(`Cannot reach server at ${apiBase}`, 'err');
+    notify('Cannot connect to server. Is `python run.py` running?', 'error');
+  }
+}
+
+// ── Load formats from API ─────────────────────────────────────────────────────
+async function loadFormats() {
+  try {
+    const res = await fetch(`${apiBase}/formats`);
+    const formats = await res.json();
+    formatMap = {};
+    formats.forEach(f => { formatMap[f.name] = f; });
+    renderFormats(formats);
+    log(`Loaded ${formats.length} passport formats from server`, 'ok');
+  } catch(e) {
+    log('Could not load formats from server', 'err');
+  }
+}
+
+const FLAG_MAP = {
+  US:'🇺🇸', EU:'🇪🇺', UK:'🇬🇧', HK:'🇭🇰', CN:'🇨🇳',
+  CA:'🇨🇦', IN:'🇮🇳', JP:'🇯🇵', AU:'🇦🇺', BR:'🇧🇷',
+  SG:'🇸🇬', DE:'🇩🇪',
+};
+
+function renderFormats(formats) {
+  const grid = document.getElementById('format-grid');
+  grid.innerHTML = '';
+  formats.forEach(f => {
+    const btn = document.createElement('div');
+    btn.className = 'format-btn' + (f.name === selectedFormat ? ' selected' : '');
+    btn.dataset.key = f.name;
+    btn.innerHTML = `
+      <span class="fmt-name">${FLAG_MAP[f.name] || '🌐'} ${f.country}</span>
+      <span class="fmt-size">${f.width_mm} × ${f.height_mm} mm</span>
+    `;
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedFormat = f.name;
+      log(`Format: ${f.country} (${f.width_mm}×${f.height_mm}mm)`, 'info');
+    });
+    grid.appendChild(btn);
+  });
+}
+
+// ── Upload ────────────────────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('change-photo-btn').addEventListener('click', () => {
+  document.getElementById('file-input').click();
+});
+
+function handleFile(file) {
+  if (!file.type.match(/^image\/(jpeg|png|webp)$/)) {
+    notify('Please upload a JPG, PNG, or WEBP image.', 'error');
+    return;
+  }
+  uploadedFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('original-img');
+    img.src = e.target.result;
+    img.onload = () => {
+      document.getElementById('upload-zone').style.display = 'none';
+      document.getElementById('original-preview').style.display = 'flex';
+      document.getElementById('change-photo-btn').style.display = 'flex';
+      log(`Loaded: ${file.name} (${Math.round(file.size/1024)}KB · ${img.naturalWidth}×${img.naturalHeight}px)`, 'info');
+      setStep(2);
+      updateProcessBtn();
+    };
+  };
+  reader.readAsDataURL(file);
+}
+
+function updateProcessBtn() {
+  document.getElementById('process-btn').disabled = !(uploadedFile && serverOnline);
+}
+
+// ── Process ───────────────────────────────────────────────────────────────────
+document.getElementById('process-btn').addEventListener('click', async () => {
+  if (!uploadedFile || !serverOnline) return;
+
+  const btn = document.getElementById('process-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Processing...';
+  document.getElementById('progress-wrap').style.display = 'block';
+  resultBlob = null;
+  bgBlob = null;
+  document.getElementById('download-btn').disabled = true;
+  document.getElementById('download-bg-btn').disabled = true;
+
+  setStep(3);
+
+  try {
+    // ── STEP A: Remove background ─────────────────────────────────────────
+    setProgress(10, 'Sending image to Python backend...');
+    log('Starting background removal via rembg (U2Net)...', 'info');
+
+    const bgForm = new FormData();
+    bgForm.append('file', uploadedFile);
+    bgForm.append('bg_color', selectedColor);
+
+    setProgress(25, 'AI removing background (U2Net)...');
+
+    const bgRes = await fetch(`${apiBase}/remove-background`, { method: 'POST', body: bgForm });
+    if (!bgRes.ok) throw new Error(`BG removal failed: ${bgRes.status}`);
+    bgBlob = await bgRes.blob();
+    log('Background removed ✓', 'ok');
+    setProgress(55, 'Background removed — running face detection...');
+
+    // ── STEP B: Full passport processing ─────────────────────────────────
+    const form = new FormData();
+    form.append('file', uploadedFile);
+    form.append('format', selectedFormat);
+    form.append('bg_color', selectedColor);
+    form.append('dpi', selectedDPI);
+    form.append('output_type', selectedOutput);
+
+    setProgress(65, 'Detecting face & cropping to passport dimensions...');
+    log(`Processing: format=${selectedFormat} bg=${selectedColor} dpi=${selectedDPI} output=${selectedOutput}`, 'info');
+
+    const res = await fetch(`${apiBase}/process`, { method: 'POST', body: form });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Server error ${res.status}`);
+    }
+
+    setProgress(90, 'Finalising...');
+    resultBlob = await res.blob();
+
+    // Read response headers for metadata
+    const wPx  = res.headers.get('X-Passport-Width-px')  || '—';
+    const hPx  = res.headers.get('X-Passport-Height-px') || '—';
+    const dpi  = res.headers.get('X-Passport-DPI')       || selectedDPI;
+    const face = res.headers.get('X-Face-Detected')      || '—';
+    const fmt  = res.headers.get('X-Format')             || selectedFormat;
+
+    // Display result
+    const url = URL.createObjectURL(resultBlob);
+    const finalPreview = document.getElementById('final-preview');
+    finalPreview.style.background = selectedColor;
+    finalPreview.innerHTML = `<img src="${url}" alt="Passport photo" style="max-width:100%;max-height:220px;border-radius:4px;">`;
+
+    // Meta
+    document.getElementById('meta-size').textContent = `${wPx} × ${hPx} px`;
+    document.getElementById('meta-res').textContent = `${dpi} DPI`;
+    document.getElementById('meta-format').textContent = fmt + (formatMap[fmt] ? ` · ${formatMap[fmt].width_mm}×${formatMap[fmt].height_mm}mm` : '');
+    document.getElementById('meta-face').textContent = face === 'true' ? '✓ Yes (smart crop)' : '✗ No (centred crop)';
+    document.getElementById('meta-info').style.display = 'block';
+
+    setProgress(100, 'Done!');
+    log(`Complete — ${wPx}×${hPx}px at ${dpi}DPI · face=${face}`, 'ok');
+    setStep(4);
+    notify('Passport photo ready! 🎉', 'success');
+
+    document.getElementById('download-btn').disabled = false;
+    document.getElementById('download-bg-btn').disabled = false;
+
+  } catch (err) {
+    log('Error: ' + err.message, 'err');
+    notify('Processing failed: ' + err.message, 'error');
+    console.error(err);
+    setProgress(0, '');
+    setStep(2);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Process Photo';
+    setTimeout(() => { document.getElementById('progress-wrap').style.display = 'none'; }, 2000);
+  }
+});
+
+// ── Downloads ─────────────────────────────────────────────────────────────────
+document.getElementById('download-btn').addEventListener('click', () => {
+  if (!resultBlob) return;
+  const ext = selectedOutput === 'png' ? 'png' : 'jpg';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(resultBlob);
+  a.download = `passport-${selectedFormat.toLowerCase()}-${selectedDPI}dpi.${ext}`;
+  a.click();
+  notify('Downloaded!', 'success');
+});
+
+document.getElementById('download-bg-btn').addEventListener('click', () => {
+  if (!bgBlob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(bgBlob);
+  a.download = 'photo-background-removed.png';
+  a.click();
+});
+
+// ── Color ─────────────────────────────────────────────────────────────────────
+document.getElementById('color-options').addEventListener('click', e => {
+  const sw = e.target.closest('.color-swatch');
+  if (!sw) return;
+  if (sw.classList.contains('custom-swatch')) { document.getElementById('custom-color').click(); return; }
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  sw.classList.add('selected');
+  selectedColor = sw.dataset.color;
+  document.getElementById('custom-color').value = selectedColor;
+  document.getElementById('hex-display').textContent = selectedColor;
+});
+
+document.getElementById('custom-color').addEventListener('input', e => {
+  selectedColor = e.target.value;
+  document.getElementById('hex-display').textContent = selectedColor;
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  document.querySelector('.custom-swatch').classList.add('selected');
+});
+
+// ── DPI ───────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.dpi-btn[data-dpi]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.dpi-btn[data-dpi]').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedDPI = parseInt(btn.dataset.dpi);
+  });
+});
+
+document.querySelectorAll('.dpi-btn[data-out]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.dpi-btn[data-out]').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedOutput = btn.dataset.out;
+  });
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+checkServer();
+setInterval(checkServer, 30000);  // re-check every 30s
+</script>
+</body>
+</html>
